@@ -1,0 +1,50 @@
+# Local stack: Postgres, a one-off migration (as the owner role), and the API
+# (as the restricted app_user role). Billing stays off until you put Stripe test
+# keys in a .env file (see .env.example).
+name: multi-tenant-saas-starter
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: saas
+    ports: ["5432:5432"]
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d saas"]
+      interval: 2s
+      retries: 30
+
+  migrate:
+    build: .
+    command: ["node", "dist/database/migrate.js"]
+    environment:
+      MIGRATION_DATABASE_URL: postgres://postgres:postgres@postgres:5432/saas
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:-app_user_dev_password}
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  api:
+    build: .
+    environment:
+      DATABASE_URL: postgres://app_user:${APP_DB_PASSWORD:-app_user_dev_password}@postgres:5432/saas
+      # Development value only; the API refuses it when NODE_ENV=production unless you override it.
+      NODE_ENV: development
+      JWT_SECRET: ${JWT_SECRET:-dev-only-insecure-jwt-secret-change-me-000000}
+      APP_URL: ${APP_URL:-http://localhost:3000}
+      STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
+      STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
+      STRIPE_PRICE_PRO: ${STRIPE_PRICE_PRO:-}
+      STRIPE_PRICE_BUSINESS: ${STRIPE_PRICE_BUSINESS:-}
+    ports: ["3000:3000"]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:3000/health || exit 1"]
+      interval: 5s
+      retries: 20
+
+volumes:
+  pgdata:
