@@ -3,6 +3,7 @@ import { Pool } from 'pg';
 import request from 'supertest';
 import { assertRestrictedRole } from '../../src/database/database.module';
 import {
+  USER_PASSWORD,
   addMember,
   appUserPool,
   auth,
@@ -44,7 +45,7 @@ describe('multi-tenant SaaS starter (e2e)', () => {
       const alice = await signup(app, 'Alice');
       const login = await request(http)
         .post('/auth/login')
-        .send({ email: alice.email, password: 'a-long-password-1' })
+        .send({ email: alice.email, password: USER_PASSWORD })
         .expect(200);
       const me = await request(http).get('/me').set('authorization', `Bearer ${login.body.accessToken}`).expect(200);
       expect(me.body.email).toBe(alice.email);
@@ -65,7 +66,7 @@ describe('multi-tenant SaaS starter (e2e)', () => {
       const carol = await signup(app, 'Carol');
       await request(http)
         .post('/auth/signup')
-        .send({ email: carol.email.toUpperCase(), name: 'C', password: 'a-long-password-1', tenantName: 'X' })
+        .send({ email: carol.email.toUpperCase(), name: 'C', password: USER_PASSWORD, tenantName: 'X' })
         .expect(409);
       await request(http).get('/me').expect(401);
       await request(http).get('/me').set('authorization', `Bearer ${carol.token.slice(0, -2)}xx`).expect(401);

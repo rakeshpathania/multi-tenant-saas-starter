@@ -22,14 +22,14 @@ services:
     command: ["node", "dist/database/migrate.js"]
     environment:
       MIGRATION_DATABASE_URL: postgres://postgres:postgres@postgres:5432/saas
-      APP_DB_PASSWORD: ${APP_DB_PASSWORD:-app_user_dev_password}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:-changeme}
     depends_on:
       postgres: { condition: service_healthy }
 
   api:
     build: .
     environment:
-      DATABASE_URL: postgres://app_user:${APP_DB_PASSWORD:-app_user_dev_password}@postgres:5432/saas
+      DATABASE_URL: postgres://app_user:${APP_DB_PASSWORD:-changeme}@postgres:5432/saas
       # Development value only; the API refuses it when NODE_ENV=production unless you override it.
       NODE_ENV: development
       JWT_SECRET: ${JWT_SECRET:-dev-only-insecure-jwt-secret-change-me-000000}

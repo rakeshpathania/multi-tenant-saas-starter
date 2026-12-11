@@ -63,7 +63,7 @@ Try it:
 
 ```bash
 curl -s -XPOST localhost:3000/auth/signup -H 'content-type: application/json' \
-  -d '{"email":"ana@example.com","name":"Ana","password":"a-long-password","tenantName":"Acme"}'
+  -d '{"email":"ana@example.com","name":"Ana","password":"<choose-a-password>","tenantName":"Acme"}'
 # → { userId, tenantId, accessToken }
 
 curl -s -XPOST localhost:3000/projects \

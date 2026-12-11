@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { Client, Pool } from 'pg';
@@ -11,7 +12,10 @@ import { migrate } from '../../src/database/migrate';
 /** A superuser connection to the server, used only to create the test database. */
 const ADMIN_URL = process.env.E2E_ADMIN_URL ?? 'postgres://postgres:postgres@localhost:5432/postgres';
 const DB_NAME = process.env.E2E_DB_NAME ?? 'saas_e2e';
-const APP_PASSWORD = 'app_user_e2e';
+/** Test-only credentials, generated fresh on every run so nothing secret-looking is committed. */
+const testValue = (prefix: string) => `${prefix}-${randomBytes(18).toString('hex')}`;
+const APP_PASSWORD = testValue('app');
+export const USER_PASSWORD = testValue('user');
 
 function withDb(url: string, db: string, user?: string, password?: string): string {
   const u = new URL(url);
@@ -23,7 +27,7 @@ function withDb(url: string, db: string, user?: string, password?: string): stri
 
 export const OWNER_URL = withDb(ADMIN_URL, DB_NAME);
 export const APP_URL = withDb(ADMIN_URL, DB_NAME, 'app_user', APP_PASSWORD);
-export const WEBHOOK_SECRET = 'whsec_e2e_placeholder_secret';
+export const WEBHOOK_SECRET = testValue('whsec');
 export const PRICES = { pro: 'price_test_pro', business: 'price_test_business' };
 
 export async function resetDatabase(): Promise<void> {
@@ -71,7 +75,7 @@ export function fakeStripe() {
 export async function createApp(stripe: StripeClient): Promise<INestApplication> {
   Object.assign(process.env, {
     DATABASE_URL: APP_URL,
-    JWT_SECRET: 'e2e-secret-e2e-secret-e2e-secret-e2e',
+    JWT_SECRET: testValue('jwt'),
     STRIPE_SECRET_KEY: 'sk_test_placeholder',
     STRIPE_WEBHOOK_SECRET: WEBHOOK_SECRET,
     STRIPE_PRICE_PRO: PRICES.pro,
@@ -101,7 +105,7 @@ export async function signup(app: INestApplication, name = 'User'): Promise<Sess
   const email = `${name.toLowerCase()}${counter}@example.com`;
   const res = await request(app.getHttpServer())
     .post('/auth/signup')
-    .send({ email, name, password: 'a-long-password-1', tenantName: `${name}'s workspace` })
+    .send({ email, name, password: USER_PASSWORD, tenantName: `${name}'s workspace` })
     .expect(201);
   return { userId: res.body.userId, tenantId: res.body.tenantId, token: res.body.accessToken, email };
 }
