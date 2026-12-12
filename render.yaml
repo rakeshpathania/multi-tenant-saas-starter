@@ -1,0 +1,27 @@
+# Render Blueprint for a free live demo: one web service. Postgres comes from Neon's
+# free plan (Render's free Postgres expires after 30 days). See "Deploy your own demo"
+# in the README.
+services:
+  - type: web
+    name: multi-tenant-saas-starter
+    runtime: docker
+    plan: free
+    region: virginia
+    dockerfilePath: ./Dockerfile
+    # Free instances have no pre-deploy step, so the migration runs (as the owner role)
+    # before the API starts (as app_user). It is idempotent and takes an advisory lock.
+    dockerCommand: sh -c "node dist/database/migrate.js && node dist/main.js"
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: MIGRATION_DATABASE_URL
+        sync: false # Neon owner connection string (direct, not pooled), with ?sslmode=require
+      # The migration gives app_user this password, and the API then connects as
+      # app_user on the same database (DATABASE_URL is derived when it isn't set).
+      - key: APP_DB_PASSWORD
+        generateValue: true
+      - key: JWT_SECRET
+        generateValue: true
+      - key: NODE_ENV
+        value: production
+      # Billing stays off: no Stripe keys. APP_URL defaults to the Render URL.

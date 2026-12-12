@@ -4,6 +4,12 @@ A NestJS + PostgreSQL backend for a B2B SaaS product where **tenant isolation is
 
 [![CI](https://github.com/rakeshpathania/multi-tenant-saas-starter/actions/workflows/ci.yml/badge.svg)](https://github.com/rakeshpathania/multi-tenant-saas-starter/actions/workflows/ci.yml)
 
+## Live demo
+
+**Link coming soon.** Once it's deployed, the demo URL opens a page that walks through two companies signing up and shows that neither can see the other's data. Billing is off in the demo.
+
+It runs on free hosting, so it sleeps when idle and the first request can take up to a minute.
+
 ## What it shows
 
 | Concern | How it's handled |
@@ -82,10 +88,11 @@ npm run dev                       # as app_user
 
 ## API
 
-All routes except signup, login, health and the Stripe webhook need `Authorization: Bearer <token>`. Tenant routes also need `x-tenant-id`.
+All routes except the demo page, signup, login, health and the Stripe webhook need `Authorization: Bearer <token>`. Tenant routes also need `x-tenant-id`.
 
 | Method | Path | Permission |
 | --- | --- | --- |
+| GET | `/` (demo page with examples) | public |
 | POST | `/auth/signup`, `/auth/login` | public |
 | GET | `/me` (user and their tenants) | signed in |
 | POST | `/tenants` (create another tenant) | signed in |
@@ -158,6 +165,22 @@ test/
 2. `ENABLE` and `FORCE ROW LEVEL SECURITY`, and add the `tenant_isolation` policy.
 3. `GRANT` the rights `app_user` needs. Nothing is granted by default.
 4. Add an e2e check that another tenant can't see the rows.
+
+## Deploy your own demo
+
+The repo includes a [Render Blueprint](render.yaml) for a free deployment: one web service on Render and a free Postgres database on [Neon](https://neon.com).
+
+1. On Neon, create a project (region AWS US East to match the Blueprint). Copy the owner's connection string with **connection pooling turned off**; the migration runner holds a session-level advisory lock, which a transaction pooler can't keep.
+2. On Render, choose **New > Blueprint**, connect this repository and paste the Neon string as `MIGRATION_DATABASE_URL` when asked.
+3. Render generates `APP_DB_PASSWORD` and `JWT_SECRET`. On start, the migration creates `app_user` with that password, and the API connects as `app_user`, so the row-level security policies apply exactly as they do locally.
+
+| Variable | Demo value | Why |
+| --- | --- | --- |
+| `MIGRATION_DATABASE_URL` | Neon owner URL | Used only by the migration. |
+| `APP_DB_PASSWORD` | generated | When `DATABASE_URL` is unset, the API connects to the same database as `app_user` with this password. |
+| `JWT_SECRET` | generated | |
+| `APP_URL` | unset | Falls back to `RENDER_EXTERNAL_URL`, which Render sets. |
+| Stripe keys | unset | Billing routes answer `503` until you add test keys. |
 
 ## Production notes
 

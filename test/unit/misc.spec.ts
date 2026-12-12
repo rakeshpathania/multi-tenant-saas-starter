@@ -37,6 +37,28 @@ describe('loadConfig', () => {
     expect(c.plans.business.projects).toBeNull();
     expect(() => loadConfig({ ...base, PLAN_FREE_SEATS: '-1' })).toThrow(/PLAN_FREE_SEATS/);
   });
+
+  it('derives the app_user connection from the migration URL when DATABASE_URL is unset', () => {
+    const c = loadConfig({
+      ...base,
+      MIGRATION_DATABASE_URL: 'postgres://owner:secret@db.example.com:5432/saas?sslmode=require',
+      APP_DB_PASSWORD: 'a+b/c=d',
+    });
+    const url = new URL(c.databaseUrl);
+    expect(url.username).toBe('app_user');
+    expect(decodeURIComponent(url.password)).toBe('a+b/c=d');
+    expect(url.host).toBe('db.example.com:5432');
+    expect(url.pathname).toBe('/saas');
+    expect(url.searchParams.get('sslmode')).toBe('require');
+    expect(loadConfig({ ...base, DATABASE_URL: 'postgres://x@y/z', MIGRATION_DATABASE_URL: 'postgres://o@h/d', APP_DB_PASSWORD: 'p' }).databaseUrl).toBe(
+      'postgres://x@y/z',
+    );
+  });
+
+  it('falls back to the host-provided public URL for APP_URL', () => {
+    expect(loadConfig({ ...base, RENDER_EXTERNAL_URL: 'https://demo.onrender.com/' }).appUrl).toBe('https://demo.onrender.com');
+    expect(loadConfig({ ...base, APP_URL: 'https://app.example.com', RENDER_EXTERNAL_URL: 'https://x' }).appUrl).toBe('https://app.example.com');
+  });
 });
 
 describe('effectivePlan', () => {

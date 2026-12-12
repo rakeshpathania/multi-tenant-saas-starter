@@ -4,6 +4,7 @@ import { AuthModule } from './auth/auth.module';
 import { BillingModule } from './billing/billing.module';
 import { ConfigModule } from './config/config.module';
 import { DatabaseModule } from './database/database.module';
+import { LandingController } from './demo/landing.controller';
 import { HealthController } from './health/health.controller';
 import { InvitationsModule } from './invitations/invitations.module';
 import { MembersModule } from './members/members.module';
@@ -22,6 +23,6 @@ import { TenancyModule } from './tenancy/tenancy.module';
     InvitationsModule,
     BillingModule,
   ],
-  controllers: [HealthController],
+  controllers: [HealthController, LandingController],
 })
 export class AppModule {}

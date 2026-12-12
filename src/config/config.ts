@@ -36,6 +36,20 @@ function int(name: string, fallback: number, env: NodeJS.ProcessEnv): number {
   return n;
 }
 
+/**
+ * When DATABASE_URL isn't set but the migration URL and APP_DB_PASSWORD are, connect as
+ * app_user on the same server and database. Lets a host generate the app_user password
+ * (as the Render Blueprint does) without anyone assembling a second connection string.
+ */
+export function runtimeDatabaseUrl(env: NodeJS.ProcessEnv): string | undefined {
+  if (env.DATABASE_URL) return env.DATABASE_URL;
+  if (!env.MIGRATION_DATABASE_URL || !env.APP_DB_PASSWORD) return undefined;
+  const url = new URL(env.MIGRATION_DATABASE_URL);
+  url.username = 'app_user';
+  url.password = env.APP_DB_PASSWORD; // the URL setter percent-encodes it
+  return url.toString();
+}
+
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
   const secret = env.JWT_SECRET ?? '';
   if (secret.length < 32) throw new Error('JWT_SECRET must be set and at least 32 characters long');
@@ -45,9 +59,10 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
 
   return {
     port: int('PORT', 3000, env),
-    databaseUrl: env.DATABASE_URL ?? 'postgres://app_user:app_user@localhost:5432/saas',
+    databaseUrl: runtimeDatabaseUrl(env) ?? 'postgres://app_user:app_user@localhost:5432/saas',
     jwt: { secret, ttlSeconds: int('JWT_TTL_SECONDS', 3600, env) },
-    appUrl: (env.APP_URL ?? 'http://localhost:3000').replace(/\/$/, ''),
+    // Render sets RENDER_EXTERNAL_URL to the service's public URL.
+    appUrl: (env.APP_URL || env.RENDER_EXTERNAL_URL || 'http://localhost:3000').replace(/\/$/, ''),
     invitationTtlHours: int('INVITATION_TTL_HOURS', 168, env),
     stripe: {
       secretKey: env.STRIPE_SECRET_KEY ?? '',
